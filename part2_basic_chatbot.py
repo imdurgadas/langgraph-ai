@@ -2,12 +2,14 @@
 Part 2 — Core Building Blocks: a basic stateful chatbot.
 
 Run:
-    export OPENROUTER_API_KEY="sk-or-v1-..."
-    export OPENROUTER_MODEL="stealth/ox-alpha"   # swap if this preview slug is unavailable — see README.md
+    cp .env.example .env   # fill in your API key
     python part2_basic_chatbot.py
 """
 
 import os
+
+from dotenv import load_dotenv
+load_dotenv()  # reads .env into os.environ (no-op if the file is absent)
 from typing import Annotated
 
 from typing_extensions import TypedDict

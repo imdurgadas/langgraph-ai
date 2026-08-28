@@ -3,12 +3,14 @@ Part 3 — Tool-Using Agents: the ReAct loop, with a hard iteration cap and
 graceful tool-error handling.
 
 Run:
-    export OPENROUTER_API_KEY="sk-or-v1-..."
-    export OPENROUTER_MODEL="stealth/ox-alpha"   # swap if unavailable — see README.md
+    cp .env.example .env   # fill in your API key
     python part3_tool_agent.py
 """
 
 import os
+
+from dotenv import load_dotenv
+load_dotenv()  # reads .env into os.environ (no-op if the file is absent)
 from typing import Annotated
 
 from typing_extensions import TypedDict

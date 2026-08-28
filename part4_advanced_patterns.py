@@ -8,13 +8,15 @@ infrastructure. In production, swap SqliteSaver for PostgresSaver
 does not change.
 
 Run:
-    export OPENROUTER_API_KEY="sk-or-v1-..."
-    export OPENROUTER_MODEL="stealth/ox-alpha"   # swap if unavailable — see README.md
+    cp .env.example .env   # fill in your API key
     python part4_advanced_patterns.py
 """
 
 import os
 import sqlite3
+
+from dotenv import load_dotenv
+load_dotenv()  # reads .env into os.environ (no-op if the file is absent)
 from typing import Annotated, Literal
 
 from typing_extensions import TypedDict

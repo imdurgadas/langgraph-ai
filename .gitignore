@@ -1,0 +1,12 @@
+# Environment — never commit real keys
+.env
+
+# SQLite state files created at runtime by Parts 4 & 5
+*.db
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/

@@ -9,14 +9,15 @@ infrastructure. Swap SqliteSaver for PostgresSaver in production (see
 Part 4/5's "why Postgres" discussion) — no other code changes needed.
 
 Run:
-    export OPENROUTER_API_KEY="sk-or-v1-..."
-    export OPENROUTER_MODEL="stealth/ox-alpha"        # main drafting model — swap if unavailable, see README.md
-    export OPENROUTER_FAST_MODEL="stealth/ox-alpha"   # classification model — use a cheaper slug in production
+    cp .env.example .env   # fill in your API key and optionally OPENROUTER_FAST_MODEL
     python part5_support_agent.py
 """
 
 import os
 import sqlite3
+
+from dotenv import load_dotenv
+load_dotenv()  # reads .env into os.environ (no-op if the file is absent)
 from typing import Annotated, Literal
 
 from typing_extensions import TypedDict
