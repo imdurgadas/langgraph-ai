@@ -303,3 +303,39 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+"""
+Validation Result (PASSED ✅ — live run 2026-08-31):
+
+--- Order status lookup ---
+Order A123 is currently **out for delivery**. It should arrive soon — is there
+anything else I can help you with?
+
+--- Multi-step: lookup then refund ---
+Done! Here's a summary:
+
+- **Order B456 status:** Delivered ✅
+- **Refund issued:** $19.50
+
+The refund has been processed successfully. Is there anything else you'd like me
+to help with?
+
+--- Tool-level guardrail: refund amount exceeding order total ---
+I wasn't able to process that refund. Here's what happened:
+
+- **Order A123** exists and is currently **out for delivery**.
+- However, the original order total was only **$49.99**, so a $500 refund isn't
+  possible — refunds can't exceed the amount paid.
+
+Would you like me to instead refund the full **$49.99** for order A123? Or if you
+had a different order in mind (perhaps a typo in the ID), let me know and I can
+look it up.
+
+Verification:
+  - Scenario 1 : agent called get_order_status("A123"), returned correct status ✅
+  - Scenario 2 : agent called get_order_status("B456") then issue_refund("B456", 19.50) ✅
+  - Scenario 3 : tool-level guardrail blocked $500 refund (max $49.99); soft-error
+                 returned to user, no exception raised ✅
+  - Iteration cap (MAX_TOOL_CALLS=6) : not triggered in any scenario ✅
+"""

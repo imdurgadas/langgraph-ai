@@ -3,6 +3,8 @@
 
 # SQLite state files created at runtime by Parts 4 & 5
 *.db
+*.db-shm
+*.db-wal
 
 # Python
 __pycache__/
@@ -10,3 +12,4 @@ __pycache__/
 *.pyo
 .venv/
 venv/
+langgraph-part*

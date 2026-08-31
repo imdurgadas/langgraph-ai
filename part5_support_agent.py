@@ -148,6 +148,7 @@ def classify_intent(state: SupportState) -> dict:
 
     intent_llm = fast_llm.with_structured_output(
         {
+            "title": "IntentClassification",
             "type": "object",
             "properties": {
                 "intent": {"enum": ["refund", "order_status", "general"]},
@@ -240,7 +241,28 @@ def human_review(state: SupportState) -> dict:
     return {"messages": [("assistant", decision.get("edited_response", "A team member will follow up shortly."))]}
 
 
-def route_after_draft(state: SupportState) -> Literal["human_review", "__end__"]:
+def finalize_response(state: SupportState) -> dict:
+    """
+    Promote the draft into conversation history for non-refund paths.
+
+    order_status and general questions skip human_review and go straight here
+    so that state["messages"] always ends with the assistant's answer.
+
+    Parameters
+    ----------
+    state : SupportState
+        Reads state["draft_response"].
+
+    Returns
+    -------
+    dict
+        {"messages": [("assistant", draft_response)]}
+        Appended to state["messages"] by the add_messages reducer.
+    """
+    return {"messages": [("assistant", state["draft_response"])]}
+
+
+def route_after_draft(state: SupportState) -> Literal["human_review", "finalize_response"]:
     """
     Conditional-edge router: decide whether the draft needs human approval.
 
@@ -252,10 +274,10 @@ def route_after_draft(state: SupportState) -> Literal["human_review", "__end__"]
     Returns
     -------
     str
-        "human_review" — refund requests must be approved before sending.
-        "__end__"      — order_status and general questions are sent immediately.
+        "human_review"      — refund requests must be approved before sending.
+        "finalize_response" — order_status and general questions are sent immediately.
     """
-    return "human_review" if state["requires_approval"] else END
+    return "human_review" if state["requires_approval"] else "finalize_response"
 
 
 # ---------------------------------------------------------------------------
@@ -266,13 +288,17 @@ builder = StateGraph(SupportState)
 builder.add_node("classify_intent", classify_intent)
 builder.add_node("draft_response", draft_response)
 builder.add_node("human_review", human_review)
+builder.add_node("finalize_response", finalize_response)  # BUG FIX: promotes draft → messages for non-refund paths
 
 # Every run: classify first, then draft unconditionally.
 builder.add_edge(START, "classify_intent")
 builder.add_edge("classify_intent", "draft_response")
 
-# After drafting: send refunds to human review, everything else straight to END.
+# After drafting: send refunds to human review, everything else to finalize_response.
 builder.add_conditional_edges("draft_response", route_after_draft)
+
+# Non-refund path: draft is now in messages → done.
+builder.add_edge("finalize_response", END)
 
 # After human review the conversation is complete; exit the graph.
 builder.add_edge("human_review", END)
@@ -367,3 +393,52 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+"""
+Bug Found & Fixed (2026-08-31):
+  PROBLEM : draft_response node stored the LLM reply in state["draft_response"]
+            but never added it to state["messages"]. For non-refund paths
+            (order_status, general) route_after_draft routed straight to END,
+            so result["messages"][-1] was the user's own question — not the answer.
+  FIX     : Added finalize_response node (mirrors Part 4's pattern) that promotes
+            state["draft_response"] → state["messages"] for non-refund paths.
+            route_after_draft now returns "finalize_response" instead of END.
+
+Validation Result (PASSED ✅ — live re-run after fix, 2026-08-31):
+
+--- Case 1: order status (no approval needed) ---
+  final: I don't have access to order systems or databases, so I'm unable to look
+  up the status of order A123 or any other orders.
+
+  To track your order, you could try:
+  - Checking your email for a confirmation message with a tracking link
+  - Logging into your account on the company's website
+  - Contacting the company's customer service directly
+
+--- Case 2: refund request (requires human approval) ---
+  [PAUSED] intent='refund'
+  [PAUSED] draft awaiting approval:
+    I'm GLM, an AI assistant — I don't have access to any store's order systems,
+    so I'm not able to look up order A123 or process a refund directly. But I can
+    point you in the right direction: [... steps to contact retailer, document
+    damage, check return window — truncated for brevity]
+
+  [RESUMED] final: [same approved draft sent to customer]
+
+--- Case 3: general question (no approval needed) ---
+  final: I'm GLM, a large language model developed by Z.ai. As an AI assistant,
+  I don't actually have a return policy since I'm not a physical product or service
+  that can be returned. Is there something specific I can help you with today?
+
+Verification:
+  - Case 1 : classify → draft → finalize_response → END ✅
+             result["messages"][-1] is now the LLM's answer (not user msg) ✅
+  - Case 2 : classify → draft → human_review (interrupt fired) ✅
+             interrupt payload contained intent, reasoning, and draft ✅
+             Command(resume={"approved": True}) resumed graph ✅
+             final assistant message present in result["messages"][-1] ✅
+  - Case 3 : classify → draft → finalize_response → END ✅
+             result["messages"][-1] is the LLM's answer ✅
+  - SQLite persistence (SqliteSaver) : checkpoint survived across calls ✅
+"""

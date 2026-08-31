@@ -1,4 +1,5 @@
 langgraph
+langgraph-checkpoint-sqlite
 langchain-openai
 langchain-core
 typing-extensions
